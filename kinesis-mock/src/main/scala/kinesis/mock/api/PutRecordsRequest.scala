@@ -93,13 +93,11 @@ final case class PutRecordsRequest(
               )
 
             val newShards = validRecs
-              .groupBy { case (shard, currentRecords, _) =>
-                (shard, currentRecords)
-              }
-              .map { case ((shard, currentRecords), recordsToAdd) =>
+              .groupBy { case (shard, _, _) => shard }
+              .map { case (shard, recordsToAdd) =>
                 (
                   shard,
-                  currentRecords ++ recordsToAdd.map(_._3)
+                  recordsToAdd.head._2 ++ recordsToAdd.map(_._3)
                 )
               }
 

@@ -27,6 +27,14 @@ import cats.syntax.all.*
 import kinesis.mock.models.*
 
 object CommonValidations:
+  private val nameRegex = "[a-zA-Z0-9_.-]+".r
+  private val streamArnRegex = "arn:aws.*:kinesis:.*:\\d{12}:stream/.+".r
+  private val tagCharactersRegex = "^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$".r
+  private val kmsKeyArnRegex = "arn:aws.*:kms:.*:\\d{12}:key/.+".r
+  private val kmsAliasArnRegex = "arn:aws.*:kms:.*:\\d{12}:alias/.+".r
+  private val sequenceNumberRegex = "0|([1-9]\\d{0,128})".r
+  private val explicitHashKeyRegex = "0|([1-9]\\d{0,38})".r
+
   def getStreamNameArn(
       streamName: Option[StreamName],
       streamArn: Option[StreamArn],
@@ -49,7 +57,7 @@ object CommonValidations:
       streamName: StreamName
   ): Response[StreamName] =
     (
-      if !streamName.streamName.matches("[a-zA-Z0-9_.-]+") then
+      if !nameRegex.matches(streamName.streamName) then
         InvalidArgumentException(
           s"Stream Name '$streamName' contains invalid characters"
         ).asLeft
@@ -65,7 +73,7 @@ object CommonValidations:
   def validateStreamArn(
       streamArn: StreamArn
   ): Response[StreamArn] = (
-    if !streamArn.streamArn.matches("arn:aws.*:kinesis:.*:\\d{12}:stream/.+")
+    if !streamArnRegex.matches(streamArn.streamArn)
     then
       InvalidArgumentException(
         s"StreamARN '$streamArn' is not formatted properly"
@@ -173,7 +181,7 @@ object CommonValidations:
         else Right(())
       }, {
         val invalidKeyCharacters =
-          keys.filterNot(x => x.matches("^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$"))
+          keys.filterNot(x => tagCharactersRegex.matches(x))
         if invalidKeyCharacters.nonEmpty then
           InvalidArgumentException(
             s"Keys contain invalid characters. Invalid keys: ${invalidKeyCharacters.mkString(", ")}"
@@ -197,7 +205,7 @@ object CommonValidations:
         else Right(())
       }, {
         val invalidValues = tags.tags.values.filterNot(x =>
-          x.matches("^([\\p{L}\\p{Z}\\p{N}_.:/=+\\-@]*)$")
+          tagCharactersRegex.matches(x)
         )
         if invalidValues.nonEmpty then
           InvalidArgumentException(
@@ -235,7 +243,7 @@ object CommonValidations:
       shardId: String
   ): Response[String] =
     (
-      if !shardId.matches("[a-zA-Z0-9_.-]+") then
+      if !nameRegex.matches(shardId) then
         InvalidArgumentException(
           s"Shard ID '$shardId' contains invalid characters"
         ).asLeft
@@ -250,7 +258,7 @@ object CommonValidations:
   def validateConsumerName(
       consumerName: ConsumerName
   ): Response[ConsumerName] = (
-    if !consumerName.consumerName.matches("[a-zA-Z0-9_.-]+") then
+    if !nameRegex.matches(consumerName.consumerName) then
       InvalidArgumentException(
         s"ConsumerName '$consumerName' contains invalid characters"
       ).asLeft
@@ -306,12 +314,12 @@ object CommonValidations:
   def validateKeyId(keyId: String): Response[String] =
     if keyId.startsWith("arn:") && (
         (
-          keyId.matches("arn:aws.*:kms:.*:\\d{12}:key/.+") &&
+          kmsKeyArnRegex.matches(keyId) &&
             Try(UUID.fromString(keyId.takeRight(36))).isFailure
         ) ||
           (
-            !keyId.matches("arn:aws.*:kms:.*:\\d{12}:alias/.+") &&
-              !keyId.matches("arn:aws.*:kms:.*:\\d{12}:key/.+")
+            !kmsAliasArnRegex.matches(keyId) &&
+              !kmsKeyArnRegex.matches(keyId)
           )
       )
     then
@@ -346,7 +354,7 @@ object CommonValidations:
   ): Response[SequenceNumber] =
     if SequenceNumberConstant
         .withNameOption(sequenceNumber.value)
-        .isEmpty && !sequenceNumber.value.matches("0|([1-9]\\d{0,128})")
+        .isEmpty && !sequenceNumberRegex.matches(sequenceNumber.value)
     then
       InvalidArgumentException(
         s"SequenceNumber ${sequenceNumber.value} contains invalid characters"
@@ -404,7 +412,7 @@ object CommonValidations:
   def validateExplicitHashKey(
       explicitHashKey: String
   ): Response[String] =
-    if !explicitHashKey.matches("0|([1-9]\\d{0,38})") then
+    if !explicitHashKeyRegex.matches(explicitHashKey) then
       InvalidArgumentException(
         "ExplicitHashKey contains invalid characters"
       ).asLeft
